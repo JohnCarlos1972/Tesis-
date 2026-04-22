@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2 class="mb-4">Módulo de Reportes: Planes Aprobados</h2>
+<div class="card shadow-sm">
+    <div class="card-body">
+        <table class="table table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Fecha</th>
+                    <th>Docente</th>
+                    <th>Carrera</th>
+                    <th class="text-center">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in planes %}
+                <tr>
+                    <td>{{ plan.fecha_generacion }}</td>
+                    <td>{{ plan.docente.nombre }}</td>
+                    <td>{{ plan.docente.carrera.nombre_carrera }}</td>
+                    <td class="text-center">
+                        <a href="{% url 'descargar_pdf' plan.pk %}" class="btn btn-sm btn-outline-danger">
+                            Descargar PDF 📥
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center text-muted">No hay reportes aprobados para emitir.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
