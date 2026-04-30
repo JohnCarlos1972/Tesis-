@@ -1,5 +1,5 @@
 from django.db import models
-from apps.core.models import Periodo
+from apps.core.models import Asignatura, Periodo
 from apps.actores.models import Docente, Alumno
 
 class CriterioEvaluacion(models.Model):
@@ -16,6 +16,7 @@ class Evaluacion(models.Model):
     periodo = models.ForeignKey(Periodo, on_delete=models.SET_NULL, null=True, related_name='evaluaciones')
     # El alumno es quien funge como evaluador
     evaluador = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name='evaluaciones_realizadas')
+    asignatura = models.ForeignKey(Asignatura, on_delete=models.CASCADE)
     
     fecha = models.DateField(auto_now_add=True)
     promedio_general = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)

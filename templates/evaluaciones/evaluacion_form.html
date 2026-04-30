@@ -94,6 +94,57 @@
 
             form.classList.add('was-validated')
         }, false)
-    })()
+    })();
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const docenteSelect = document.querySelector('select[name="docente"]');
+        const asignaturaSelect = document.querySelector('select[name="asignatura"]');
+
+        if (docenteSelect) {
+            docenteSelect.addEventListener('change', function () {
+                const docenteId = this.value;
+
+                if (!docenteId) {
+                    asignaturaSelect.innerHTML = '<option value="">---------</option>';
+                    asignaturaSelect.disabled = true; // Bloqueado si no hay docente
+                    return;
+                }
+
+                // --- INICIO CARGA ---
+                // Bloqueamos el selector y cambiamos el texto
+                asignaturaSelect.disabled = true;
+                asignaturaSelect.innerHTML = '<option value="">Cargando asignaturas...</option>';
+
+                // Llamada a la API
+                fetch(`/evaluaciones/api/asignaturas-docente/${docenteId}/`)
+                    .then(response => {
+                        if (!response.ok) throw new Error('Error en la respuesta del servidor');
+                        return response.json();
+                    })
+                    .then(data => {
+                        // Limpiar y desbloquear
+                        asignaturaSelect.innerHTML = '<option value="">Seleccione una asignatura...</option>';
+
+                        if (data.length === 0) {
+                            asignaturaSelect.innerHTML = '<option value="">Sin asignaturas asignadas</option>';
+                        } else {
+                            data.forEach(asig => {
+                                const option = document.createElement('option');
+                                option.value = asig.id;
+                                option.text = asig.nombre_asignatura;
+                                asignaturaSelect.appendChild(option);
+                            });
+                            // Solo desbloqueamos si hay datos
+                            asignaturaSelect.disabled = false;
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        asignaturaSelect.innerHTML = '<option value="">Error al cargar</option>';
+                        asignaturaSelect.classList.add('is-invalid');
+                    });
+            });
+        }
+    });
 </script>
 {% endblock %}

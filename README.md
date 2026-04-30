@@ -59,7 +59,7 @@ pip install djangorestframework
 python manage.py startapp peliculas apps/peliculas
 
 # Detecta cambios en tus modelos y crea el archivo de instrucciones
-python manage.py makemigrations articulos
+python manage.py makemigrations evaluaciones
 
 # Ejecuta esas instrucciones en la base de datos
 python manage.py migrate
@@ -69,4 +69,22 @@ python manage.py poblar_bd
 
 # inicia el servidor de desarrollo local
 python manage.py runserver
+```
+
+## Comandos para desplegar en Cloud Run
+
+```bash
+# Antes de ejecutar los comandos, cambiar el numero de version (v6) en los comandos
+
+# Construye la imagen de Docker
+docker build --no-cache -t django-app:v6 .
+
+# Le agrega una etiqueta a la imagen de docker para poder subir a la nube
+docker tag django-app:v6 us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6
+
+# Sube a la nube la imagen de Docker
+docker push us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6
+
+# Despliega la imagen de Docker en Cloud Run
+gcloud run deploy django-test-service   --image us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6   --region us-central1   --allow-unauthenticated
 ```

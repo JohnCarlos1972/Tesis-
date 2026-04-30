@@ -1,9 +1,11 @@
+import random
+
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from decimal import Decimal
 from datetime import date
 from apps.core.models import Institucion, Facultad, Carrera, Asignatura, Periodo
-from apps.actores.models import Docente, Alumno
+from apps.actores.models import CargaAcademica, Docente, Alumno
 from apps.evaluaciones.models import CriterioEvaluacion, Evaluacion, DetalleEvaluacion
 
 
@@ -243,6 +245,32 @@ class Command(BaseCommand):
         self.stdout.write(f'✓ {len(alumnos)} alumnos creados')
 
         # ==============================================
+        # CARGA ACADÉMICA
+        # ==============================================
+        periodo_referencia = periodos['2026-I']
+        lista_alumnos = list(alumnos.values())
+        lista_docentes = list(docentes.values())
+        lista_asignaturas = list(asignaturas.values())
+        
+        cargas = []
+        for alu in lista_alumnos:
+            # Cada alumno toma 2 asignaturas aleatorias
+            mats = random.sample(lista_asignaturas, 2)
+            for mat in mats:
+                # Seleccionamos un docente aleatorio
+                doc = random.choice(lista_docentes)
+                
+                carga, _ = CargaAcademica.objects.get_or_create(
+                    alumno=alu,
+                    docente=doc,
+                    asignatura=mat,
+                    periodo=periodo_referencia.nombre_periodo # Ahora sí existe
+                )
+                cargas.append(carga)
+        
+        self.stdout.write(f'✓ {len(cargas)} registros de carga académica creados')
+
+        # ==============================================
         # CRITERIOS DE EVALUACIÓN
         # ==============================================
         criterios_data = [
@@ -316,10 +344,25 @@ class Command(BaseCommand):
         
         evaluaciones = []
         for i, (docente_idx, promedio, observacion) in enumerate(evaluaciones_data):
+            # Obtener objetos relacionados para esta iteración
+            docente_obj = lista_docentes[docente_idx - 1]
+            alumno_obj = lista_alumnos[i]
+            asignatura_obj = docente_obj.asignatura # Usamos la asignatura que el docente tiene asignada
+
+            # CREAR CARGA ACADÉMICA
+            CargaAcademica.objects.get_or_create(
+                alumno=alumno_obj,
+                docente=docente_obj,
+                asignatura=asignatura_obj,
+                periodo=periodo_referencia.nombre_periodo
+            )
+
+            # CREAR EVALUACIÓN
             evaluacion, created = Evaluacion.objects.get_or_create(
-                docente=lista_docentes[docente_idx - 1],
+                docente=docente_obj,
                 periodo=periodo_referencia,
-                evaluador=lista_alumnos[i],
+                evaluador=alumno_obj,
+                asignatura=asignatura_obj, 
                 defaults={
                     'promedio_general': Decimal(str(promedio)),
                     'observacion_general': observacion
@@ -381,6 +424,7 @@ class Command(BaseCommand):
         self.stdout.write(f'   • {len(periodos)} Períodos académicos')
         self.stdout.write(f'   • {len(docentes)} Docentes')
         self.stdout.write(f'   • {len(alumnos)} Alumnos')
+        self.stdout.write(f'   • {len(cargas)} CargaAcademica')
         self.stdout.write(f'   • {len(criterios)} Criterios de evaluación')
         self.stdout.write(f'   • {len(evaluaciones)} Evaluaciones')
         self.stdout.write(self.style.SUCCESS('='*60))

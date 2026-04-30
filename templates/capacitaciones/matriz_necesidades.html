@@ -2,12 +2,47 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>Matriz de Necesidades de Capacitación</h2>
+    <h2>Matriz de Necesidades de Capacitación Docente</h2>
+</div>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <form method="get" class="d-flex gap-2 align-items-center bg-white p-2 border rounded shadow-sm">
+
+        <div class="input-group input-group">
+            <label class="input-group-text bg-light">Docente</label>
+            <select name="docente" class="form-select" onchange="this.form.submit()">
+                <option value="">Todos los docentes</option>
+                {% for d in docentes %}
+                <option value="{{ d.id }}" {% if d.id == docente_seleccionado %}selected{% endif %}>
+                    {{ d.nombre }} {{ d.apellido }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="input-group input-group">
+            <label class="input-group-text bg-light">Periodo</label>
+            <select name="periodo" class="form-select" onchange="this.form.submit()">
+                <option value="">Todos los periodos</option>
+                {% for p in periodos %}
+                <option value="{{ p.id }}" {% if p.id == periodo_seleccionado %}selected{% endif %}>
+                    {{ p.nombre_periodo }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <a href="{% url 'matriz_necesidades' %}" class="input-group input-group btn btn-outline-secondary">
+            Limpiar filtros
+        </a>
+    </form>
 </div>
 
 <div class="card shadow-sm">
-    <div class="card-header bg-warning text-dark">
-        <h5 class="mb-0">Brechas Detectadas (Ordenadas por Prioridad)</h5>
+    <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Brechas Detectadas</h5>
+        {% if periodo_seleccionado %}
+        <span class="badge bg-dark">Filtrado por periodo</span>
+        {% endif %}
     </div>
     <div class="card-body">
         <div class="table-responsive">
@@ -15,6 +50,7 @@
                 <thead class="table-dark">
                     <tr>
                         <th>Docente</th>
+                        <th>Periodo</th>
                         <th>Criterio a Mejorar</th>
                         <th class="text-center">Brecha</th>
                         <th class="text-center">Peso</th>
@@ -26,19 +62,26 @@
                     {% for necesidad in necesidades %}
                     <tr class="{% if necesidad.prioridad >= 1.5 %}table-danger{% endif %}">
                         <td><strong>{{ necesidad.docente.nombre }}</strong></td>
+                        <td>
+                            <span class="text-muted small">
+                                {{ necesidad.periodo_nombre }}
+                            </span>
+                        </td>
                         <td>{{ necesidad.criterio.nombre_criterio }}</td>
                         <td class="text-center">{{ necesidad.brecha }}</td>
                         <td class="text-center">{{ necesidad.criterio.peso }}</td>
                         <td class="text-center fw-bold">{{ necesidad.prioridad }}</td>
                         <td>
-                            <span class="badge {% if necesidad.estado == 'Pendiente' %}bg-secondary{% elif necesidad.estado == 'En Plan' %}bg-info{% else %}bg-success{% endif %}">
+                            <span
+                                class="badge {% if necesidad.estado == 'Pendiente' %}bg-secondary{% elif necesidad.estado == 'En Plan' %}bg-info{% else %}bg-success{% endif %}">
                                 {{ necesidad.estado }}
                             </span>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center">No se han detectado necesidades formativas críticas aún.</td>
+                        <td colspan="6" class="text-center py-4">No se han detectado necesidades formativas críticas
+                            para este periodo.</td>
                     </tr>
                     {% endfor %}
                 </tbody>

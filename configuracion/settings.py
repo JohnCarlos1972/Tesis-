@@ -128,7 +128,10 @@ STATIC_URL = 'static/'
 
 
 # Agrega la URL de tu servicio de Cloud Run
-CSRF_TRUSTED_ORIGINS = [os.environ.get('CLOUDRUN_SERVICE_URL', 'https://*.a.run.app')]
+CSRF_TRUSTED_ORIGINS = [
+    os.environ.get('CLOUDRUN_SERVICE_URL', 'https://*.a.run.app'),
+    'https://django-test-service-460437041036.us-central1.run.app',
+]
 
 # settings.py
 AZURE_OPENAI_KEY = 'TU_LLAVE_DE_AZURE_AQUI'
@@ -136,4 +139,4 @@ AZURE_OPENAI_ENDPOINT = 'https://tu-recurso.openai.azure.com/'
 AZURE_OPENAI_DEPLOYMENT_NAME = 'nombre-de-tu-modelo-desplegado' # ej: gpt-35-turbo o gpt-4
 
 
-GEMINI_API_KEY = 'AIzaSyCFfB1At2D544HNRUz0k0PauZ0U45Od1CM'
+GEMINI_API_KEY = 'AIzaSyAPjwwcUjHm90I8foYY7qF3jy-_jGyoZeE'

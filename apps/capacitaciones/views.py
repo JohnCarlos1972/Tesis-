@@ -2,6 +2,8 @@ from django.http import FileResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from apps.actores.models import Docente
+from apps.core.models import Periodo
 from apps.evaluaciones.models import Evaluacion
 from .services import generar_pdf_reporte_final, procesar_evaluacion_y_generar_necesidades, generar_plan_con_ia_gemini
 from .models import NecesidadCapacitacion
@@ -59,11 +61,46 @@ class MatrizNecesidadesView(ListView):
     context_object_name = 'necesidades'
 
     def get_queryset(self):
-        # Traemos las necesidades ordenadas por la prioridad más alta primero
-        # y usamos select_related para optimizar las consultas a la base de datos
-        return NecesidadCapacitacion.objects.select_related(
-            'docente', 'criterio'
-        ).order_by('-prioridad')
+        # Capturamos ambos filtros de la URL
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        
+        queryset = NecesidadCapacitacion.objects.select_related('docente', 'criterio').order_by('-prioridad')
+
+        # Filtro por Periodo
+        if periodo_id and periodo_id.isdigit():
+            docentes_ids = Evaluacion.objects.filter(periodo_id=periodo_id).values_list('docente_id', flat=True)
+            queryset = queryset.filter(docente_id__in=docentes_ids)
+        
+        # Filtro por Docente
+        if docente_id and docente_id.isdigit():
+            queryset = queryset.filter(docente_id=docente_id)
+        
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        
+        # Enviamos listas para los selects
+        context['periodos'] = Periodo.objects.all().order_by('-fecha_inicio')
+        context['docentes'] = Docente.objects.all().order_by('nombre') # Para el nuevo filtro
+        
+        # Mantener valores seleccionados en el frontend
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        context['periodo_seleccionado'] = int(periodo_id) if periodo_id and periodo_id.isdigit() else None
+        context['docente_seleccionado'] = int(docente_id) if docente_id and docente_id.isdigit() else None
+
+        # Mapeo de periodos
+        evaluaciones = Evaluacion.objects.select_related('periodo').all()
+        periodo_map = {ev.docente_id: ev.periodo.nombre_periodo for ev in evaluaciones}
+        
+        for necesidad in context['necesidades']:
+            necesidad.periodo_nombre = periodo_map.get(necesidad.docente_id, "N/A")
+            
+        return context
+    
+
 
 class PlanDetalleView(DetailView):
     model = PlanCapacitacion
@@ -79,7 +116,7 @@ class PlanDetalleView(DetailView):
         
         context['es_avanzada'] = False
         context['es_intensivo'] = False
-        
+
         if ultima_evaluacion:
             # Regla 1: Promedio mayor a 8.5
             if ultima_evaluacion.promedio_general > 8.5:
@@ -89,6 +126,8 @@ class PlanDetalleView(DetailView):
             necesidades = NecesidadCapacitacion.objects.filter(docente=docente, estado='Pendiente')
             if necesidades.count() >= 3:
                 context['es_intensivo'] = True
+
+            context['promedio_docente'] = ultima_evaluacion.promedio_general or 0
                 
         return context
 
@@ -110,6 +149,17 @@ class ListaReportesView(ListView):
     def get_queryset(self):
         # Solo mostramos los que ya fueron aprobados por el coordinador [cite: 103]
         return PlanCapacitacion.objects.filter(estado_aprobacion='Aprobado').order_by('-fecha_generacion')
+  
+class RecomendacionesIAListView(ListView):
+    model = PlanCapacitacion
+    template_name = 'capacitaciones/recomendaciones_list.html'
+    context_object_name = 'planes'
+    ordering = ['-fecha_generacion']
+    model = PlanCapacitacion
+    template_name = 'capacitaciones/recomendaciones_list.html'
+    context_object_name = 'planes'
+    # Ordenamos para que los más recientes salgan primero
+    ordering = ['-fecha_generacion']
 
 def descargar_reporte_pdf(request, pk):
     plan = get_object_or_404(PlanCapacitacion, pk=pk)

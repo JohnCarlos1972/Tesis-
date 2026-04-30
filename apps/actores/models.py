@@ -60,3 +60,16 @@ class DocenteEspecialidad(models.Model):
 
     def __str__(self):
         return f"{self.docente.nombre} - {self.especialidad.nombre_especialidad}"
+    
+
+class CargaAcademica(models.Model):
+    alumno = models.ForeignKey(Alumno, on_delete=models.CASCADE, related_name='cursos_inscritos')
+    docente = models.ForeignKey(Docente, on_delete=models.CASCADE, related_name='carga_alumnos')
+    asignatura = models.ForeignKey(Asignatura, on_delete=models.CASCADE)
+    periodo = models.CharField(max_length=20) # Ejemplo: "2026-I"
+
+    class Meta:
+        unique_together = ('alumno', 'docente', 'asignatura', 'periodo')
+
+    def __str__(self):
+        return f"{self.alumno.nombre_alumno} con {self.docente.nombre} en {self.asignatura.nombre}"

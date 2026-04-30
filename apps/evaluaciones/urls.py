@@ -1,10 +1,10 @@
 from django.urls import path
-from .views import CriterioCreateView, CriterioListView, CriterioUpdateView, EvaluacionesPendientesView, ReporteCarreraView, RankingNecesidadesView, RegistrarEvaluacionView
+from .views import CriterioCreateView, CriterioListView, CriterioUpdateView, EvaluacionesPendientesView, ReporteCarreraView, RankingNecesidadesView, RegistrarEvaluacionView, api_get_asignaturas_docente
 
 urlpatterns = [
     path('api/reporte-carrera/<int:carrera_id>/', ReporteCarreraView.as_view(), name='reporte_carrera'),
     path('api/ranking-necesidades/', RankingNecesidadesView.as_view(), name='ranking_necesidades'),
-    
+    path('api/asignaturas-docente/<int:docente_id>/', api_get_asignaturas_docente, name='api_get_asignaturas_docente'),
 
     # Evaluaciones 
     path('nueva/', RegistrarEvaluacionView.as_view(), name='evaluacion_create'),

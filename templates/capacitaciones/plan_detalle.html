@@ -13,8 +13,12 @@
                     <h5 class="text-primary mb-0">
                         <i class="bi bi-person-badge"></i> Docente: {{ plan.docente.nombre }}
                     </h5>
-
-                    <div>
+                    <p><strong>Asignatura:</strong> {{ plan.evaluacion.asignatura.nombre_asignatura }}</p>
+                    <div class="d-flex align-items-center gap-2">
+                        <span
+                            class="badge {% if promedio_docente < 6 %}bg-danger{% elif promedio_docente < 8 %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6 shadow-sm">
+                            Calificación: {{ promedio_docente|floatformat:1 }} / 10
+                        </span>
                         {% if es_avanzada %}
                         <span class="badge bg-warning text-dark border border-warning fs-6 rounded-pill shadow-sm">
                             🌟 Candidato a Formación Avanzada
@@ -56,8 +60,10 @@
                 {% if plan.estado_aprobacion == 'Borrador' %}
                 <form method="post" class="d-flex justify-content-center gap-3 mt-4">
                     {% csrf_token %}
-                    <button type="submit" name="accion" value="rechazar" class="btn btn-outline-danger">Rechazar Plan</button>
-                    <button type="submit" name="accion" value="aprobar" class="btn btn-success px-5">Aprobar y Emitir Reporte</button>
+                    <button type="submit" name="accion" value="rechazar" class="btn btn-outline-danger">Rechazar
+                        Plan</button>
+                    <button type="submit" name="accion" value="aprobar" class="btn btn-success px-5">Aprobar y Emitir
+                        Reporte</button>
                 </form>
                 {% endif %}
             </div>

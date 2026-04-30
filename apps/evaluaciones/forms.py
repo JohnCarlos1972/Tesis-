@@ -6,7 +6,7 @@ from apps.core.models import Periodo
 class EvaluacionForm(forms.ModelForm):
     class Meta:
         model = Evaluacion
-        fields = ['docente', 'periodo', 'evaluador', 'observacion_general']
+        fields = ['docente', 'asignatura', 'periodo', 'evaluador', 'observacion_general']
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

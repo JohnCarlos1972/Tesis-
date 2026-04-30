@@ -12,6 +12,24 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib import colors
 
+
+def obtener_contexto_historico(docente, evaluacion_actual_id):
+    # Buscamos la evaluación anterior a la actual
+    penultima_evaluacion = Evaluacion.objects.filter(
+        docente=docente
+    ).exclude(
+        id=evaluacion_actual_id
+    ).order_by('-fecha').first() # El primero después de excluir la actual es la penúltima
+    
+    if penultima_evaluacion:
+        return f"""
+        CONTEXTO HISTÓRICO (Evaluación Anterior):
+        - Fecha: {penultima_evaluacion.fecha}
+        - Promedio Anterior: {penultima_evaluacion.promedio_general}
+        """
+    return "CONTEXTO HISTÓRICO: No existen evaluaciones previas para este docente."
+
+
 def procesar_evaluacion_y_generar_necesidades(evaluacion_id):
     """
     Toma una evaluación, analiza sus detalles y genera las necesidades
@@ -150,6 +168,8 @@ def generar_plan_con_ia_gemini(evaluacion, necesidades):
     """
     docente = evaluacion.docente
     promedio = evaluacion.promedio_general
+    asignatura = evaluacion.asignatura.nombre_asignatura
+    contexto_historico = obtener_contexto_historico(docente, evaluacion.id)
     cantidad_necesidades = len(necesidades) if necesidades else 0
 
     # EVALUAMOS LAS REGLAS DE NEGOCIO
@@ -175,19 +195,23 @@ def generar_plan_con_ia_gemini(evaluacion, necesidades):
     genai.configure(api_key=getattr(settings, 'GEMINI_API_KEY', ''))
     model = genai.GenerativeModel('gemini-2.5-flash')
 
-    texto_necesidades = "\n".join(
+    texto_necesidades_actuales = "\n".join(
         [f"- {n.criterio.nombre_criterio}: Puntaje {(10 - n.brecha):.2f}/10 (Brecha: {n.brecha:.2f})" 
         for n in necesidades]
     ) if necesidades else "No presenta debilidades críticas."
 
     # Inyectamos las reglas en el prompt
     prompt = f"""
-    Eres un coordinador académico experto. Tu tarea es analizar el desempeño del docente {docente.nombre} y generar un plan de mejora obligatorio.
+    Analiza el desempeño de {docente.nombre} en la cátedra de {asignatura} considerando su evolución:
 
-    {reglas_negocio_prompt}
+    {contexto_historico}
 
-    DATOS DE EVALUACIÓN:
-    {texto_necesidades}
+    CONTEXTO:
+    - Materia: {asignatura}
+    - Promedio Actual: {evaluacion.promedio_general}
+
+    EVALUACIÓN ACTUAL:
+    {texto_necesidades_actuales}
 
     ESTRICTAMENTE DEBES SEGUIR ESTE FORMATO DE EJEMPLO:
 
@@ -201,6 +225,9 @@ def generar_plan_con_ia_gemini(evaluacion, necesidades):
     - Taller de pedagogía avanzada
     - Diplomado en TIC
     - Seminario de ética
+
+    INSTRUCCIÓN: Si el promedio actual es menor al anterior, la recomendación debe ser de carácter 'Urgente/Recuperativo'. 
+    Si hay mejora, felicita el progreso pero identifica qué falta para la excelencia.
 
     INSTRUCCIÓN FINAL: No incluyas saludos, introducciones ni conclusiones. Empieza directamente con la palabra 'DIAGNÓSTICO:'.
     """
