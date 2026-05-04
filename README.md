@@ -77,14 +77,14 @@ python manage.py runserver
 # Antes de ejecutar los comandos, cambiar el numero de version (v6) en los comandos
 
 # Construye la imagen de Docker
-docker build --no-cache -t django-app:v6 .
+docker build --no-cache -t django-app:v7 .
 
 # Le agrega una etiqueta a la imagen de docker para poder subir a la nube
-docker tag django-app:v6 us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6
+docker tag django-app:v7 us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v7
 
 # Sube a la nube la imagen de Docker
-docker push us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6
+docker push us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v7
 
 # Despliega la imagen de Docker en Cloud Run
-gcloud run deploy django-test-service   --image us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v6   --region us-central1   --allow-unauthenticated
+gcloud run deploy django-test-service   --image us-central1-docker.pkg.dev/firm-pentameter-462919-t8/django-repo/django-app:v7   --region us-central1   --allow-unauthenticated
 ```

@@ -1,5 +1,5 @@
 from django.http import FileResponse
-from rest_framework.views import APIView
+from rest_framework.views import APIView, View
 from rest_framework.response import Response
 from rest_framework import status
 from apps.actores.models import Docente
@@ -10,7 +10,7 @@ from .models import NecesidadCapacitacion
 from django.views.generic import ListView
 from .models import PlanCapacitacion
 from django.views.generic import DetailView
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 
 
 class GenerarPlanIAView(APIView):
@@ -147,19 +147,134 @@ class ListaReportesView(ListView):
     context_object_name = 'planes'
     
     def get_queryset(self):
-        # Solo mostramos los que ya fueron aprobados por el coordinador [cite: 103]
-        return PlanCapacitacion.objects.filter(estado_aprobacion='Aprobado').order_by('-fecha_generacion')
+        # Parámetros de filtro
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        
+        # Queryset base (Solo Aprobados)
+        queryset = PlanCapacitacion.objects.filter(
+            estado_aprobacion='Aprobado'
+        ).select_related('docente', 'docente__carrera').order_by('-fecha_generacion')
+
+        # Filtro por Periodo
+        if periodo_id and periodo_id.isdigit():
+            docentes_con_evaluacion = Evaluacion.objects.filter(
+                periodo_id=periodo_id
+            ).values_list('docente_id', flat=True)
+            queryset = queryset.filter(docente_id__in=docentes_con_evaluacion)
+        
+        # Filtro por Docente
+        if docente_id and docente_id.isdigit():
+            queryset = queryset.filter(docente_id=docente_id)
+            
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Datos para los selectores
+        context['periodos'] = Periodo.objects.all().order_by('-fecha_inicio')
+        context['docentes'] = Docente.objects.all().order_by('nombre')
+        
+        # Mantenemos los filtros seleccionados
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        context['periodo_seleccionado'] = int(periodo_id) if periodo_id and periodo_id.isdigit() else None
+        context['docente_seleccionado'] = int(docente_id) if docente_id and docente_id.isdigit() else None
+
+        # Lógica para mostrar el periodo en la tabla
+        # Buscamos todas las evaluaciones para saber a qué periodo pertenece el diagnóstico del docente
+        evaluaciones = Evaluacion.objects.select_related('periodo').all()
+        periodo_map = {ev.docente_id: ev.periodo.nombre_periodo for ev in evaluaciones}
+        
+        for plan in context['planes']:
+            # Inyectamos el nombre del periodo manualmente en el objeto
+            plan.periodo_nombre = periodo_map.get(plan.docente_id, "N/A")
+
+        return context
+        
   
-class RecomendacionesIAListView(ListView):
+class PlanCapacitacionListView(ListView):
     model = PlanCapacitacion
-    template_name = 'capacitaciones/recomendaciones_list.html'
+    template_name = 'capacitaciones/lista_recomendaciones.html'
     context_object_name = 'planes'
-    ordering = ['-fecha_generacion']
-    model = PlanCapacitacion
-    template_name = 'capacitaciones/recomendaciones_list.html'
-    context_object_name = 'planes'
-    # Ordenamos para que los más recientes salgan primero
-    ordering = ['-fecha_generacion']
+
+    def get_queryset(self):
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        order_by = self.request.GET.get('order_by', '-fecha_generacion')
+        
+        queryset = PlanCapacitacion.objects.select_related('docente').all()
+
+        # Filtro por Periodo
+        if periodo_id and periodo_id.isdigit():
+            docentes_con_evaluacion = Evaluacion.objects.filter(
+                periodo_id=periodo_id
+            ).values_list('docente_id', flat=True)
+            queryset = queryset.filter(docente_id__in=docentes_con_evaluacion)
+        
+        # Filtro por Docente
+        if docente_id and docente_id.isdigit():
+            queryset = queryset.filter(docente_id=docente_id)
+        
+        # Lógica de Ordenamiento
+        if order_by == 'docente':
+            queryset = queryset.order_by('docente__nombre', 'docente__nombre')
+        elif order_by == '-docente':
+            queryset = queryset.order_by('-docente__nombre', '-docente__nombre')
+        elif order_by == 'fecha':
+            queryset = queryset.order_by('fecha_generacion')
+        else:
+            queryset = queryset.order_by('-fecha_generacion') # El default es -fecha
+
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['periodos'] = Periodo.objects.all().order_by('-fecha_inicio')
+        context['docentes'] = Docente.objects.all().order_by('nombre')
+        context['current_order'] = self.request.GET.get('order_by', '-fecha')
+
+        periodo_id = self.request.GET.get('periodo')
+        docente_id = self.request.GET.get('docente')
+        context['periodo_seleccionado'] = int(periodo_id) if periodo_id and periodo_id.isdigit() else None
+        context['docente_seleccionado'] = int(docente_id) if docente_id and docente_id.isdigit() else None
+        
+        # Inyectar nombre del periodo
+        evaluaciones = Evaluacion.objects.select_related('periodo').all()
+        periodo_map = {ev.docente_id: ev.periodo.nombre_periodo for ev in evaluaciones}
+        
+        for plan in context['planes']:
+            plan.periodo_nombre = periodo_map.get(plan.docente_id, "N/A")
+
+        return context
+    
+class CambiarEstadoPlanView(View):
+    def post(self, request, pk, nuevo_estado):
+        plan = get_object_or_404(PlanCapacitacion, pk=pk)
+        
+        # Cambiamos el estado
+        if nuevo_estado in ['Aprobado', 'Rechazado', 'Pendiente']:
+            plan.estado_aprobacion = nuevo_estado
+            plan.save()
+        
+        # Capturamos los filtros actuales que vienen en el POST
+        docente_id = request.POST.get('docente_filtro', '')
+        periodo_id = request.POST.get('periodo_filtro', '')
+        order_by = request.POST.get('order_by_filtro', '')
+        
+        # Construimos la URL de retorno con los filtros
+        response = redirect('lista_recomendaciones')
+        
+        # Añadimos los parámetros a la URL de redirección
+        params = []
+        if docente_id: params.append(f"docente={docente_id}")
+        if periodo_id: params.append(f"periodo={periodo_id}")
+        if order_by: params.append(f"order_by={order_by}")
+        
+        if params:
+            response['Location'] += "?" + "&".join(params)
+            
+        return response
 
 def descargar_reporte_pdf(request, pk):
     plan = get_object_or_404(PlanCapacitacion, pk=pk)

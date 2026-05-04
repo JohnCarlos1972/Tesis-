@@ -3,7 +3,6 @@ import random
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from decimal import Decimal
-from datetime import date
 from apps.core.models import Institucion, Facultad, Carrera, Asignatura, Periodo
 from apps.actores.models import CargaAcademica, Docente, Alumno
 from apps.evaluaciones.models import CriterioEvaluacion, Evaluacion, DetalleEvaluacion
